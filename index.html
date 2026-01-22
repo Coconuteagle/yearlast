@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>누진세 계산기(간이) · 기록 및 비교 기능</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", sans-serif; margin: 0; background-color: canvas; color: canvastext; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 1020px) { .grid { grid-template-columns: 460px 1fr; } }
+
+    .card { border: 1px solid rgba(127,127,127,.25); border-radius: 14px; padding: 14px; background: rgba(127,127,127,0.02); margin-bottom: 14px; }
+    .row { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
+    label { font-size: 13px; opacity: .9; }
+    input[type="number"], input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(127,127,127,.35); font-size: 14px;
+      box-sizing: border-box; background: canvas; color: canvastext;
+    }
+
+    .sub { font-size: 12px; opacity: .75; margin: 0; line-height: 1.35; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button { padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: transparent; cursor: pointer; color: canvastext; transition: 0.2s; }
+    button:hover { background: rgba(127,127,127,0.1); }
+    .btn-primary { background: #3b82f6; color: white; border-color: #3b82f6; font-weight: bold; }
+    .btn-primary:hover { background: #2563eb; }
+    
+    canvas { width: 100%; height: 420px; border-radius: 12px; border: 1px solid rgba(127,127,127,.25); background: canvas; }
+    .hint { font-size: 12px; opacity: .75; margin-top: 8px; }
+    .sep { height: 1px; background: rgba(127,127,127,.2); margin: 12px 0; }
+    .inline { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid rgba(127,127,127,.18); padding: 8px 6px; font-size: 13px; }
+    th { text-align: left; opacity: .9; }
+    .td-actions { width: 1%; white-space: nowrap; }
+    .btn-mini { padding: 6px 10px; border-radius: 10px; font-size: 12px; }
+    .right { text-align: right; }
+    
+    .focusBox{
+      border: 2px solid rgba(127,127,127,.55); border-radius: 14px;
+      padding: 10px 12px; margin: 10px 0 6px; background: rgba(127,127,127,.08);
+    }
+    .focusBox .v { font-size: 30px; font-weight: 850; margin: 4px 0 0; letter-spacing: -0.5px; }
+
+    .resultGrid{ display:grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+    @media (min-width: 460px){ .resultGrid{ grid-template-columns: 1fr 1fr; } }
+    .resultItem{ border:1px solid rgba(127,127,127,.2); border-radius: 12px; padding: 10px 12px; background: rgba(127,127,127,.05); }
+    .resultItem .v{ font-size:18px; font-weight:800; margin:4px 0 0; }
+
+    /* History Styles */
+    .history-list { list-style: none; padding: 0; margin: 10px 0 0; }
+    .history-item { 
+      padding: 12px; border-radius: 10px; border: 1px solid rgba(127,127,127,.2); 
+      margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+      background: rgba(127,127,127,0.03); font-size: 13px;
+    }
+    .history-info { display: flex; flex-direction: column; gap: 2px; }
+    .history-time { font-size: 11px; opacity: 0.6; }
+    .history-val { font-weight: 700; font-size: 15px; }
+    .history-diff { font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
+    .diff-plus { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .diff-minus { color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    .diff-zero { color: gray; background: rgba(127, 127, 127, 0.1); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>납부세금 계산기 · 기록 및 차이 비교</h1>
+
+    <div class="grid">
+      <!-- Controls -->
+      <div class="card">
+        <div class="row">
+          <label for="E">E (기준 과세표준, 원)</label>
+          <input id="E" type="number" min="0" step="10000" value="50000000" />
+        </div>
+
+        <div class="focusBox">
+          <p style="font-size:12px; opacity:0.8; margin:0;">공제 완료 과세표준 B</p>
+          <p class="v" id="bOut">0원</p>
+        </div>
+
+        <div class="sep"></div>
+
+        <div class="row">
+          <div class="inline"><label>소득공제 항목 (x)</label><button id="addDedRow" class="btn-mini">+ 추가</button></div>
+          <table><tbody id="dedBody"></tbody></table>
+        </div>
+
+        <div class="sep"></div>
+
+        <div class="row">
+          <div class="inline"><label>세액 감면/공제 항목 (c)</label><button id="addCredRow" class="btn-mini">+ 추가</button></div>
+          <table><tbody id="credBody"></tbody></table>
+        </div>
+
+        <div class="sep"></div>
+
+        <div class="resultGrid">
+          <div class="resultItem">
+            <p style="font-size:11px; opacity:0.8; margin:0;">산출세액 y₀</p>
+            <p class="v" id="y0Out">0원</p>
+          </div>
+          <div class="resultItem">
+            <p style="font-size:11px; opacity:0.8; margin:0;">최종세액 y</p>
+            <p class="v" id="yOut">0원</p>
+          </div>
+        </div>
+
+        <div class="btns">
+          <button id="recordBtn" class="btn-primary">📊 현재 결과 기록하기</button>
+          <button id="addExamples">예시 추가</button>
+          <button id="clearAll">초기화</button>
+        </div>
+      </div>
+
+      <!-- Chart & History -->
+      <div>
+        <div class="card">
+          <canvas id="chart"></canvas>
+          <div class="hint">파란 선: 산출세액 곡선 | 빨간 점: 현재 위치</div>
+        </div>
+
+        <div class="card">
+          <div class="inline">
+            <h2 style="font-size:16px; margin:0;">기록 내역 (타임랩스)</h2>
+            <button id="clearHistory" class="btn-mini">전체 삭제</button>
+          </div>
+          <ul id="historyList" class="history-list">
+            <li class="hint" id="noHistory">기록이 없습니다. '기록하기' 버튼을 눌러보세요.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fmt = (n) => {
+      const sign = n < 0 ? "-" : n > 0 ? "+" : "";
+      const val = Math.abs(Math.round(n)).toLocaleString();
+      return `${sign}${val}원`;
+    };
+    const fmtPure = (n) => Math.round(n).toLocaleString() + "원";
+    const parseMoney = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, n) : 0; };
+
+    const elE = document.getElementById("E"), elBOut = document.getElementById("bOut"),
+          elY0Out = document.getElementById("y0Out"), elYOut = document.getElementById("yOut"),
+          dedBody = document.getElementById("dedBody"), credBody = document.getElementById("credBody"),
+          historyList = document.getElementById("historyList"), canvas = document.getElementById("chart"),
+          ctx = canvas.getContext("2d");
+
+    let historyData = [];
+
+    const BRK1 = 14_000_000, BRK2 = 50_000_000;
+    function taxKoreaSimple(B) {
+      if (B <= 0) return 0;
+      if (B <= BRK1) return B * 0.06;
+      if (B <= BRK2) return B * 0.15 - 1_260_000;
+      return B * 0.24 - 5_760_000;
+    }
+
+    function addRow(tbody, name, amount) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="text" value="${name}" placeholder="항목명"></td>
+        <td class="right"><input type="number" value="${amount}" step="10000" style="width:100px"></td>
+        <td class="td-actions"><button class="btn-mini">×</button></td>
+      `;
+      tr.querySelector("button").onclick = () => { tr.remove(); updateAll(); };
+      tr.querySelectorAll("input").forEach(i => i.oninput = updateAll);
+      tbody.appendChild(tr);
+    }
+
+    function sumTable(tbody) {
+      return Array.from(tbody.querySelectorAll('input[type="number"]')).reduce((s, i) => s + parseMoney(i.value), 0);
+    }
+
+    function drawChart(E, xNow) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth * dpr, h = canvas.clientHeight * dpr;
+      canvas.width = w; canvas.height = h;
+      const padL = 60 * dpr, padR = 20 * dpr, padT = 20 * dpr, padB = 40 * dpr;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const xMax = Math.max(1, E), yMax = taxKoreaSimple(E) * 1.2 || 10000;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(127,127,127,0.3)";
+      ctx.strokeRect(padL, padT, plotW, plotH);
+
+      // Curve
+      ctx.beginPath();
+      ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 2 * dpr;
+      for (let i = 0; i <= 100; i++) {
+        const x = (i / 100) * xMax;
+        const px = padL + (x / xMax) * plotW;
+        const py = padT + (1 - taxKoreaSimple(E - x) / yMax) * plotH;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Current Point
+      const curX = Math.min(xMax, xNow);
+      const px = padL + (curX / xMax) * plotW;
+      const py = padT + (1 - taxKoreaSimple(E - curX) / yMax) * plotH;
+      ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(px, py, 5 * dpr, 0, 7); ctx.fill();
+    }
+
+    function updateAll() {
+      const E = parseMoney(elE.value), x = sumTable(dedBody), c = sumTable(credBody);
+      const B = Math.max(0, E - x), y0 = Math.max(0, taxKoreaSimple(B)), y = Math.max(0, y0 - c);
+      elBOut.textContent = fmtPure(B); elY0Out.textContent = fmtPure(y0); elYOut.textContent = fmtPure(y);
+      drawChart(E, x);
+    }
+
+    document.getElementById("recordBtn").onclick = () => {
+      const now = new Date();
+      const currentTax = parseMoney(elYOut.textContent.replace(/[^0-9]/g, ''));
+      const prevTax = historyData.length > 0 ? historyData[0].val : null;
+      const diff = prevTax !== null ? currentTax - prevTax : 0;
+      
+      const record = {
+        time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`,
+        val: currentTax,
+        diff: diff,
+        isFirst: prevTax === null
+      };
+
+      historyData.unshift(record); // 최신이 위로
+      renderHistory();
+    };
+
+    function renderHistory() {
+      document.getElementById("noHistory")?.remove();
+      historyList.innerHTML = historyData.map(r => `
+        <li class="history-item">
+          <div class="history-info">
+            <span class="history-time">${r.time} 기록</span>
+            <span class="history-val">${fmtPure(r.val)}</span>
+          </div>
+          <span class="history-diff ${r.isFirst ? 'diff-zero' : (r.diff > 0 ? 'diff-plus' : (r.diff < 0 ? 'diff-minus' : 'diff-zero'))}">
+            ${r.isFirst ? '첫 기록' : fmt(r.diff)}
+          </span>
+        </li>
+      `).join('');
+    }
+
+    document.getElementById("clearHistory").onclick = () => { historyData = []; historyList.innerHTML = '<li class="hint" id="noHistory">기록이 없습니다.</li>'; };
+    document.getElementById("addDedRow").onclick = () => addRow(dedBody, "", 0);
+    document.getElementById("addCredRow").onclick = () => addRow(credBody, "", 0);
+    document.getElementById("clearAll").onclick = () => { dedBody.innerHTML = ""; credBody.innerHTML = ""; updateAll(); };
+    document.getElementById("addExamples").onclick = () => { addRow(dedBody, "인적공제", 1500000); addRow(credBody, "자녀세액", 150000); updateAll(); };
+    elE.oninput = updateAll;
+    window.onresize = updateAll;
+    window.onload = () => { addRow(dedBody, "기본공제", 1500000); updateAll(); };
+  </script>
+</body>
+</html>
